@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>互動學習單：產業級別與部落經濟</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- ================= Firebase 雲端核心設定 ================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 💡 【在此處貼上您的 Firebase 金鑰設定】 💡
+        const myProjectConfig = {
+            apiKey: "AIzaSyAK5eAE9vV8IvHEkLgFjSpIjMVf4o408us",
+  authDomain: "gaga-ru-qalang-4-1.firebaseapp.com",
+  projectId: "gaga-ru-qalang-4-1",
+  storageBucket: "gaga-ru-qalang-4-1.firebasestorage.app",
+  messagingSenderId: "344776583857",
+  appId: "1:344776583857:web:d38dd6bc252926f1d05090",
+  measurementId: "G-BHXVYT1SLS"
+        };
+
+        const firebaseConfig = typeof __firebase_config !== 'undefined' 
+            ? JSON.parse(__firebase_config) 
+            : myProjectConfig;
+        
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'atayal-industry-001';
+
+        window.db = db;
+        window.appId = appId;
+        window.auth = auth;
+        window.collection = collection;
+        window.addDoc = addDoc;
+        window.onSnapshot = onSnapshot;
+        window.serverTimestamp = serverTimestamp;
+        window.query = query;
+
+        window.currentUser = null;
+
+        const initAuth = async () => {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                onAuthStateChanged(auth, (user) => {
+                    window.currentUser = user;
+                    console.log("Firebase 狀態：", user ? "雲端已連線" : "未連線");
+                });
+            } catch (error) {
+                console.error("Firebase 初始化驗證失敗:", error);
+            }
+        };
+        initAuth();
+    </script>
+
+    <style>
+        body { background-color: #f3f4f6; color: #1f2937; font-family: 'Segoe UI', 'Noto Sans TC', sans-serif; }
+        .atayal-red { color: #a52a2a; }
+        .bg-atayal-red { background-color: #a52a2a; }
+        .border-atayal-red { border-color: #a52a2a; }
+        .card { background: white; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); padding: 1.5rem; }
+        
+        /* 拖曳區域樣式 */
+        .drop-zone { border: 2px dashed #d1d5db; border-radius: 0.5rem; min-height: 100px; transition: all 0.3s; }
+        .drop-zone.active { border-color: #a52a2a; background-color: #fef2f2; }
+        .item { cursor: grab; padding: 0.5rem 1rem; background: white; border: 1px solid #e5e7eb; border-radius: 0.25rem; margin-bottom: 0.5rem; transition: all 0.2s; }
+        .item:active { cursor: grabbing; }
+        .item:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+
+        /* 選擇題按鈕樣式 */
+        .quiz-option { transition: all 0.2s; border: 2px solid #e5e7eb; width: 100%; text-align: left; padding: 1rem; border-radius: 0.75rem; }
+        .quiz-option:hover { border-color: #cbd5e1; background-color: #f8fafc; }
+        .quiz-correct { border-color: #10b981 !important; background-color: #ecfdf5 !important; color: #065f46 !important; font-weight: bold; }
+        .quiz-incorrect { border-color: #ef4444 !important; background-color: #fef2f2 !important; color: #991b1b !important; }
+
+        /* ========================================================= */
+        /* 列印專用樣式 - 鎖死防多頁版 (精準 A4 雙頁列印)                 */
+        /* ========================================================= */
+        @media print {
+            body > *:not(#bulk-print-container) {
+                display: none !important;
+            }
+            #bulk-print-container {
+                display: block !important;
+                width: 100% !important;
+            }
+            .print-page-1, .print-page-2 {
+                width: 210mm !important;
+                height: 297mm !important;
+                padding: 15mm 20mm !important;
+                box-sizing: border-box !important;
+                page-break-after: always !important;
+                page-break-inside: avoid !important;
+                background: white !important;
+                color: black !important;
+                overflow: hidden !important;
+                position: relative !important;
+                margin: 0 auto !important;
+            }
+            .print-page-2:last-child {
+                page-break-after: avoid !important;
+            }
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-4xl mx-auto space-y-8 print:hidden">
+        <!-- 模式切換與導航 -->
+        <div class="no-print flex justify-between items-center bg-white p-4 rounded-xl shadow-sm">
+            <h1 class="text-xl md:text-2xl font-bold atayal-red flex items-center gap-2">
+                <span>⛰️</span> 互動學習單：產業級別與部落歷史
+            </h1>
+            <div class="flex gap-2">
+                <button onclick="switchView('student')" class="px-4 py-2 bg-atayal-red text-white text-sm font-bold rounded-lg hover:opacity-90 transition">學生模式</button>
+                <button onclick="openTeacherLogin()" class="px-4 py-2 bg-gray-700 text-white text-sm font-bold rounded-lg hover:bg-gray-800 transition">教師後台</button>
+            </div>
+        </div>
+
+        <!-- ================= 學生作答畫面 ================= -->
+        <div id="student-view" class="space-y-8">
+            <!-- 學生基本資料 -->
+            <header class="card border-t-8 border-atayal-red">
+                <h2 class="text-lg font-bold text-gray-700 mb-4">基本資料</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="flex flex-col gap-1">
+                        <label class="text-xs text-gray-500 font-bold">班級</label>
+                        <input type="text" id="s-class" placeholder="例如：五年甲班" class="border-b-2 border-gray-200 focus:outline-none focus:border-atayal-red p-2 bg-transparent font-medium">
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="text-xs text-gray-500 font-bold">座號</label>
+                        <input type="text" id="s-no" placeholder="例如：08" class="border-b-2 border-gray-200 focus:outline-none focus:border-atayal-red p-2 bg-transparent font-medium">
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="text-xs text-gray-500 font-bold">姓名</label>
+                        <input type="text" id="s-name" placeholder="請填寫姓名" class="border-b-2 border-gray-200 focus:outline-none focus:border-atayal-red p-2 bg-transparent font-medium">
+                    </div>
+                </div>
+            </header>
+
+            <!-- 任務一：產業分類拖曳 -->
+            <section class="card">
+                <h2 class="text-xl font-bold mb-2 flex items-center gap-2 text-stone-800">
+                    <span class="bg-atayal-red text-white text-xs w-6 h-6 rounded-full flex items-center justify-center">1</span>
+                    任務一：將部落的工作分類到正確的產業級別
+                </h2>
+                <p class="text-sm text-gray-500 mb-6">請將下方的部落常見工作項目，拖曳到對應的三級產業分類框中：</p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div>
+                        <p class="font-bold text-center text-emerald-800 mb-2">一級產業 (獲取自然資源)</p>
+                        <div id="level-1" class="drop-zone p-3 space-y-2 bg-emerald-50/50" ondrop="drop(event)" ondragover="allowDrop(event)"></div>
+                    </div>
+                    <div>
+                        <p class="font-bold text-center text-amber-800 mb-2">二級產業 (原料加工與製造)</p>
+                        <div id="level-2" class="drop-zone p-3 space-y-2 bg-amber-50/50" ondrop="drop(event)" ondragover="allowDrop(event)"></div>
+                    </div>
+                    <div>
+                        <p class="font-bold text-center text-blue-800 mb-2">三級產業 (提供各類服務)</p>
+                        <div id="level-3" class="drop-zone p-3 space-y-2 bg-blue-50/50" ondrop="drop(event)" ondragover="allowDrop(event)"></div>
+                    </div>
+                </div>
+                <!-- 拖曳物件池 -->
+                <div class="flex flex-wrap gap-2 p-4 bg-gray-100 rounded-xl" id="items-pool">
+                    <div id="i1" class="item font-medium text-sm" draggable="true" ondragstart="drag(event)">🥬 種種高麗菜與水蜜桃</div>
+                    <div id="i2" class="item font-medium text-sm" draggable="true" ondragstart="drag(event)">🥫 桂竹筍高溫高壓罐頭加工</div>
+                    <div id="i3" class="item font-medium text-sm" draggable="true" ondragstart="drag(event)">⛺ 露營區帶領部落生態導覽</div>
+                    <div id="i4" class="item font-medium text-sm" draggable="true" ondragstart="drag(event)">🧵 傳統織織工坊(將苧麻織成衣物)</div>
+                    <div id="i5" class="item font-medium text-sm" draggable="true" ondragstart="drag(event)">🏪 經營部落雜貨店與風味餐廳</div>
+                    <div id="i6" class="item font-medium text-sm" draggable="true" ondragstart="drag(event)">🐗 依循GAGA規範上山狩獵與採集</div>
+                </div>
+            </section>
+
+            <!-- 任務二：區位模擬 -->
+            <section class="card">
+                <h2 class="text-xl font-bold mb-2 flex items-center gap-2 text-stone-800">
+                    <span class="bg-atayal-red text-white text-xs w-6 h-6 rounded-full flex items-center justify-center">2</span>
+                    任務二：尖石鄉工廠選址模擬器
+                </h2>
+                <p class="text-sm text-gray-500 mb-6">如果你們要在部落建立一個「桂竹筍與水蜜桃加工產學合作廠」，你會如何權衡各項區位因素？請拖動滑桿分配優先順序 (1-10)：</p>
+                <div class="space-y-4">
+                    <div class="flex items-center gap-4">
+                        <span class="w-36 text-sm font-bold text-gray-600">原料 (作物新鮮度)</span>
+                        <input type="range" class="radar-slider flex-1 h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-atayal-red" data-idx="0" min="1" max="10" value="5" oninput="updateRadar()">
+                        <span class="w-8 text-center text-sm font-bold text-atayal-red" id="lbl-0">5</span>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <span class="w-36 text-sm font-bold text-gray-600">勞力 (聘用部落青年)</span>
+                        <input type="range" class="radar-slider flex-1 h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-atayal-red" data-idx="1" min="1" max="10" value="5" oninput="updateRadar()">
+                        <span class="w-8 text-center text-sm font-bold text-atayal-red" id="lbl-1">5</span>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <span class="w-36 text-sm font-bold text-gray-600">市場 (平地與遊客運送)</span>
+                        <input type="range" class="radar-slider flex-1 h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-atayal-red" data-idx="2" min="1" max="10" value="5" oninput="updateRadar()">
+                        <span class="w-8 text-center text-sm font-bold text-atayal-red" id="lbl-2">5</span>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <span class="w-36 text-sm font-bold text-gray-600">動力 (高溫殺菌電力)</span>
+                        <input type="range" class="radar-slider flex-1 h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-atayal-red" data-idx="3" min="1" max="10" value="5" oninput="updateRadar()">
+                        <span class="w-8 text-center text-sm font-bold text-atayal-red" id="lbl-3">5</span>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <span class="w-36 text-sm font-bold text-gray-600">交通 (聯外道路品質)</span>
+                        <input type="range" class="radar-slider flex-1 h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-atayal-red" data-idx="4" min="1" max="10" value="5" oninput="updateRadar()">
+                        <span class="w-8 text-center text-sm font-bold text-atayal-red" id="lbl-4">5</span>
+                    </div>
+                </div>
+                <div class="mt-8 h-64 flex justify-center">
+                    <canvas id="radarChart"></canvas>
+                </div>
+            </section>
+
+            <!-- 任務三：選擇題挑戰區 -->
+            <section class="card">
+                <h2 class="text-xl font-bold mb-2 flex items-center gap-2 text-stone-800">
+                    <span class="bg-atayal-red text-white text-xs w-6 h-6 rounded-full flex items-center justify-center">3</span>
+                    任務三：泰雅產業與歷史知識挑戰
+                </h2>
+                <p class="text-sm text-gray-500 mb-6">請點擊按鈕選出最合適的答案：</p>
+                
+                <div class="space-y-6">
+                    <!-- Q1 -->
+                    <div class="quiz-block" data-q="q1">
+                        <p class="font-bold text-gray-800 mb-3">1. 泰雅族長輩在山上種植小米、水蜜桃，或依照祖訓採集草藥、狩獵，這在產業別中主要屬於哪一級產業？</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <button onclick="checkQuizAnswer('q1', 'A', true)" class="quiz-option text-sm" data-option="A">A. 第一級產業 (直接獲取自然資源的生產活動)</button>
+                            <button onclick="checkQuizAnswer('q1', 'B', false)" class="quiz-option text-sm" data-option="B">B. 第二級產業 (原料加工製造)</button>
+                            <button onclick="checkQuizAnswer('q1', 'C', false)" class="quiz-option text-sm" data-option="C">C. 第三級產業 (提供各類服務)</button>
+                            <button onclick="checkQuizAnswer('q1', 'D', false)" class="quiz-option text-sm" data-option="D">D. 第四級高科技產業</button>
+                        </div>
+                        <div class="quiz-feedback text-sm mt-3 hidden p-3 rounded-lg font-medium"></div>
+                    </div>
+
+                    <!-- Q2 -->
+                    <div class="quiz-block" data-q="q2">
+                        <p class="font-bold text-gray-800 mb-3">2. 清華大學等團隊與尖石鄉公所進行「產學合作」，利用科技協助部落將採收的「桂竹筍」製成密封罐頭外銷，這項活動結合了哪些產業範疇？</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <button onclick="checkQuizAnswer('q2', 'A', false)" class="quiz-option text-sm" data-option="A">A. 只有第一級產業</button>
+                            <button onclick="checkQuizAnswer('q2', 'B', true)" class="quiz-option text-sm" data-option="B">B. 第一級（採集原料）與第二級（罐頭加工與製造）</button>
+                            <button onclick="checkQuizAnswer('q2', 'C', false)" class="quiz-option text-sm" data-option="C">C. 只有第三級觀光業</button>
+                            <button onclick="checkQuizAnswer('q2', 'D', false)" class="quiz-option text-sm" data-option="D">D. 以上皆非</button>
+                        </div>
+                        <div class="quiz-feedback text-sm mt-3 hidden p-3 rounded-lg font-medium"></div>
+                    </div>
+
+                    <!-- Q3 -->
+                    <div class="quiz-block" data-q="q3">
+                        <p class="font-bold text-gray-800 mb-3">3. 在泰雅核心素養 m'tayal 的要求中，不論長輩在部落從事的是務農（一級）、編織（二級）還是經營露營區（三級），在待人處事上最應堅持哪項美德？</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <button onclick="checkQuizAnswer('q3', 'A', false)" class="quiz-option text-sm" data-option="A">A. 追求最大利益，不計任何代價</button>
+                            <button onclick="checkQuizAnswer('q3', 'B', false)" class="quiz-option text-sm" data-option="B">B. 跟著外界流行，放棄傳統價值</button>
+                            <button onclick="checkQuizAnswer('q3', 'C', true)" class="quiz-option text-sm" data-option="C">C. 啟發正直公義的心，待人謙虛、能信守話語</button>
+                            <button onclick="checkQuizAnswer('q3', 'D', false)" class="quiz-option text-sm" data-option="D">D. 追求個人名聲，與他人比較</button>
+                        </div>
+                        <div class="quiz-feedback text-sm mt-3 hidden p-3 rounded-lg font-medium"></div>
+                    </div>
+
+                    <!-- Q4 -->
+                    <div class="quiz-block" data-q="q4">
+                        <p class="font-bold text-gray-800 mb-3">4. 部落的「竹藝編織」與「織布工作坊」多半僱用當地的婦女與青年進行創作，這在區位評估上最符合哪一項區位考量？</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <button onclick="checkQuizAnswer('q4', 'A', false)" class="quiz-option text-sm" data-option="A">A. 市場區位 (要離都市越近越好)</button>
+                            <button onclick="checkQuizAnswer('q4', 'B', false)" class="quiz-option text-sm" data-option="B">B. 動力區位 (需要大量電力支持)</button>
+                            <button onclick="checkQuizAnswer('q4', 'C', true)" class="quiz-option text-sm" data-option="C">C. 勞力區位 (活化並運用在地人力資源)</button>
+                            <button onclick="checkQuizAnswer('q4', 'D', false)" class="quiz-option text-sm" data-option="D">D. 水源區位 (需要鄰近大型河流)</button>
+                        </div>
+                        <div class="quiz-feedback text-sm mt-3 hidden p-3 rounded-lg font-medium"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 任務四：反思與泰雅魂 -->
+            <section class="card">
+                <h2 class="text-xl font-bold mb-2 flex items-center gap-2 text-stone-800">
+                    <span class="bg-atayal-red text-white text-xs w-6 h-6 rounded-full flex items-center justify-center">4</span>
+                    任務四：反思與內在心靈 (m’tayal)
+                </h2>
+                <p class="text-sm text-gray-500 mb-4">根據泰雅核心素養 <strong>m'tayal</strong>，你覺得部落不論在發展第一級農業、第二級手工藝、或是第三級觀光民宿時，要如何秉持對祖靈 (utux) 與土地的敬畏，走在彩虹橋的精神道路上？</p>
+                <textarea id="s-reflection" rows="4" class="w-full border rounded-lg p-3 border-gray-300 focus:border-atayal-red outline-none resize-none bg-stone-50" placeholder="請結合「正直公義、待人謙虛、與大自然保持和諧」寫下你的想法..."></textarea>
+            </section>
+
+            <!-- 前往預覽確認 -->
+            <div class="text-center pb-20">
+                <button onclick="previewStudentAnswers()" class="px-10 py-4 bg-atayal-red text-white font-black text-xl rounded-full shadow-lg hover:opacity-90 transition">
+                    完成作答，預覽成果 ➔
+                </button>
+            </div>
+        </div>
+
+        <!-- ================= 學生預覽確認畫面 ================= -->
+        <div id="student-preview-view" class="hidden space-y-8">
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-center">
+                <h3 class="text-xl font-bold text-amber-800 mb-1">📋 請確認填寫的內容</h3>
+                <p class="text-amber-700 text-sm">請再次檢查是否需要調整。若一切無誤，請點擊下方「確認傳送給老師」完成提交！</p>
+            </div>
+
+            <!-- 預覽容器 (精確模擬 A4 樣貌) -->
+            <div class="bg-white rounded-2xl p-8 border border-stone-200 shadow-md">
+                <div id="student-preview-content"></div>
+            </div>
+
+            <!-- 控制按鈕 -->
+            <div class="flex justify-center gap-4 pb-12">
+                <button onclick="backToEdit()" class="bg-stone-200 text-stone-700 px-8 py-3 rounded-full font-bold text-lg hover:bg-stone-300 transition-colors">
+                    ↩ 返回修改內容
+                </button>
+                <button onclick="submitWorksheet()" class="bg-emerald-600 text-white px-8 py-3 rounded-full font-bold text-lg hover:bg-emerald-700 transition-colors shadow-lg">
+                    ✔ 確認傳送給老師
+                </button>
+            </div>
+        </div>
+
+        <!-- ================= 教師後台名單畫面 ================= -->
+        <div id="teacher-view" class="hidden space-y-8">
+            <div class="bg-stone-800 text-white p-6 rounded-2xl flex flex-col md:flex-row justify-between items-center gap-4 shadow-md">
+                <div>
+                    <h2 class="text-2xl font-bold">教師管理後台</h2>
+                    <p class="text-stone-300 text-sm mt-1">即時接收並管理全班學生的互動學習單</p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="printAllSubmissions()" class="bg-amber-500 hover:bg-amber-600 text-stone-900 font-bold px-5 py-2.5 rounded-xl text-sm transition-colors shadow flex items-center gap-2">
+                        🖨️ 列印全部學生成果 (A4)
+                    </button>
+                    <button onclick="switchView('student')" class="bg-stone-700 hover:bg-stone-600 text-white font-bold px-5 py-2.5 rounded-xl text-sm transition-colors shadow">
+                        返回學生端
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-stone-50 border-b border-stone-200">
+                        <tr>
+                            <th class="p-4 font-semibold text-stone-600">班級</th>
+                            <th class="p-4 font-semibold text-stone-600">座號</th>
+                            <th class="p-4 font-semibold text-stone-600">姓名</th>
+                            <th class="p-4 font-semibold text-stone-600">提交時間</th>
+                            <th class="p-4 font-semibold text-stone-600 text-center">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="submissions-table-body" class="divide-y divide-stone-100">
+                        <tr>
+                            <td colspan="5" class="p-8 text-center text-stone-400">目前尚無學生提交作答資料。</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ================= 教師單獨檢視 A4 畫面 ================= -->
+        <div id="teacher-individual-view" class="hidden space-y-8">
+            <div class="flex justify-between items-center bg-white p-4 rounded-xl shadow-sm border border-stone-200">
+                <button onclick="closeIndividualView()" class="px-5 py-2 bg-stone-100 text-stone-700 font-bold rounded-lg hover:bg-stone-200 transition-colors">
+                    ← 返回名單列表
+                </button>
+                <button id="print-single-btn" class="bg-amber-600 hover:bg-amber-700 text-white px-6 py-2 rounded-lg font-bold shadow transition-all flex items-center gap-2">
+                    🖨️ 列印此生學習單 (A4)
+                </button>
+            </div>
+            
+            <div class="bg-stone-100 p-6 rounded-3xl border border-stone-200 shadow-inner">
+                <div id="individual-sheet-preview-container" class="bg-white rounded-2xl p-8 max-w-[210mm] mx-auto shadow-md">
+                    <!-- 動態填入 A4 兩頁式的學生成果 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 教師密碼登入 Modal ================= -->
+    <div id="teacher-login-modal" class="fixed inset-0 bg-stone-900/60 backdrop-blur-sm flex items-center justify-center hidden z-50">
+        <div class="bg-white p-6 rounded-2xl border border-stone-200 shadow-xl max-w-sm w-full space-y-4">
+            <h3 class="text-xl font-bold text-stone-800">教師權限驗證</h3>
+            <p class="text-stone-500 text-sm">請輸入教師管理密碼以進入管理後台：</p>
+            <input type="password" id="teacher-pwd" class="w-full p-3 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:outline-none" placeholder="請輸入密碼...">
+            <div id="login-error" class="text-red-500 text-sm font-bold hidden">密碼錯誤，請再試一次。</div>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeTeacherLogin()" class="px-4 py-2 bg-stone-100 text-stone-700 rounded-lg text-sm font-semibold">取消</button>
+                <button onclick="submitTeacherLogin()" class="px-4 py-2 bg-stone-800 hover:bg-amber-600 text-white rounded-lg text-sm font-semibold transition-colors">登入</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 自訂提示框訊息視窗 ================= -->
+    <div id="notification-modal" class="fixed inset-0 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center hidden z-50">
+        <div class="bg-white p-6 rounded-2xl border border-stone-200 shadow-xl max-w-md w-full text-center space-y-4">
+            <div id="notification-icon" class="text-4xl">💡</div>
+            <h3 id="notification-title" class="text-xl font-bold text-stone-800">提示資訊</h3>
+            <p id="notification-text" class="text-stone-600"></p>
+            <div class="flex justify-center">
+                <button onclick="closeNotification()" class="px-6 py-2 bg-stone-800 hover:bg-amber-600 text-white rounded-xl font-semibold transition-colors">確認</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= */
+    /* 列印專用隱藏 A4 容器 (僅在列印時顯現，極限排版)                 */
+    /* ========================================================= */ -->
+    <div id="bulk-print-container" class="hidden"></div>
+
+    <!-- ================= 全局邏輯運算腳本 ================= -->
+    <script>
+        let radar;
+        let previewRadarChartInstance = null;
+        let selectedAnswers = { q1: null, q2: null, q3: null, q4: null };
+        let globalSubmissions = {};
+
+        // 綁定給全域，解決 type="module" 與 html inline onclick 的命名空間衝突
+        window.allowDrop = function(ev) { 
+            ev.preventDefault(); 
+            ev.currentTarget.classList.add('active'); 
+        };
+        
+        window.drag = function(ev) { 
+            ev.dataTransfer.setData("text", ev.target.id); 
+        };
+        
+        window.drop = function(ev) {
+            ev.preventDefault();
+            ev.currentTarget.classList.remove('active');
+            var data = ev.dataTransfer.getData("text");
+            const draggedEl = document.getElementById(data);
+            if (draggedEl) {
+                ev.currentTarget.appendChild(draggedEl);
+            }
+        };
+
+        // 選擇題反饋系統
+        const quizExplanations = {
+            q1: {
+                correct: "✅ 答對了！農林漁牧、狩獵及直接從土地大自然獲取資源的，均屬於「第一級產業」。",
+                incorrect: "❌ 答錯了。第一級產業才是指農林漁牧和直接獲取自然資源的活動哦！",
+                standard: "A"
+            },
+            q2: {
+                correct: "✅ 答對了！採集桂竹筍是第一級，將其清洗加工高溫處理成罐頭則屬於第二級製造加工。",
+                incorrect: "❌ 答錯了。此活動不僅需要採收原料（一級），還包含了高溫高壓工廠製造加工（二級）的過程。",
+                standard: "B"
+            },
+            q3: {
+                correct: "✅ 答對了！泰雅族素養精神強調：正直公義、謙虛待人、信守諾言、敬畏祖靈，這樣才能在彩虹橋上被認同。",
+                incorrect: "❌ 答錯了。泰雅素養 m'tayal 不是追求名聲與利益，而是正直公義、謙虛、信守話語的永續和諧之精神。",
+                standard: "C"
+            },
+            q4: {
+                correct: "✅ 答對了！在地手工編織與織工坊使用當地的婦女、人力，主要考量的是人力活化與本地人才培育的「勞力區位」。",
+                incorrect: "❌ 答錯了。使用在地人力，與交通或動力無關，而是最直接利用在地資源的「勞力區位」體現。",
+                standard: "C"
+            }
+        };
+
+        window.checkQuizAnswer = function(qId, selectedOption, isCorrect) {
+            const block = document.querySelector(`.quiz-block[data-q="${qId}"]`);
+            const buttons = block.querySelectorAll('.quiz-option');
+            const feedback = block.querySelector('.quiz-feedback');
+
+            selectedAnswers[qId] = { option: selectedOption, isCorrect: isCorrect };
+
+            buttons.forEach(btn => {
+                btn.classList.remove('quiz-correct', 'quiz-incorrect');
+                btn.disabled = true; 
+            });
+
+            buttons.forEach(btn => {
+                const opt = btn.getAttribute('data-option');
+                if (opt === selectedOption) {
+                    btn.classList.add(isCorrect ? 'quiz-correct' : 'quiz-incorrect');
+                }
+                if (!isCorrect && opt === getCorrectOption(qId)) {
+                    btn.classList.add('quiz-correct');
+                }
+            });
+
+            feedback.innerHTML = isCorrect ? quizExplanations[qId].correct : quizExplanations[qId].incorrect;
+            feedback.classList.remove('hidden');
+            feedback.classList.add(isCorrect ? 'bg-emerald-50' : 'bg-red-50');
+            feedback.classList.add(isCorrect ? 'text-emerald-800' : 'text-red-800');
+        };
+
+        function getCorrectOption(qId) {
+            if (qId === 'q1') return 'A';
+            if (qId === 'q2') return 'B';
+            if (qId === 'q3') return 'C';
+            if (qId === 'q4') return 'C';
+        }
+
+        // 安全字元轉義防止 XSS
+        function escapeHtml(string) {
+            return String(string).replace(/[&<>"']/g, function (s) {
+                return {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                }[s];
+            });
+        }
+
+        // 提示視窗
+        window.showCustomAlert = function(text, type = 'info') {
+            const modal = document.getElementById('notification-modal');
+            const icon = document.getElementById('notification-icon');
+            const title = document.getElementById('notification-title');
+            const content = document.getElementById('notification-text');
+            
+            content.textContent = text;
+            if (type === 'error') {
+                icon.textContent = '⚠️';
+                title.textContent = '發生錯誤';
+            } else if (type === 'success') {
+                icon.textContent = '🎉';
+                title.textContent = '提交成功';
+            } else {
+                icon.textContent = '💡';
+                title.textContent = '提示資訊';
+            }
+            modal.classList.remove('hidden');
+        };
+
+        window.closeNotification = function() {
+            document.getElementById('notification-modal').classList.add('hidden');
+        };
+
+        // 畫面切換
+        window.switchView = function(viewId) {
+            document.getElementById('student-view').classList.toggle('hidden', viewId !== 'student');
+            document.getElementById('student-preview-view').classList.toggle('hidden', viewId !== 'student-preview');
+            document.getElementById('teacher-view').classList.toggle('hidden', viewId !== 'teacher');
+            document.getElementById('teacher-individual-view').classList.toggle('hidden', viewId !== 'teacher-individual');
+            window.scrollTo(0,0);
+        };
+
+        // 初始化雷達圖
+        window.onload = function() {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            radar = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['原料區位', '勞力區位', '市場區位', '動力區位', '交通區位'],
+                    datasets: [{
+                        label: '選址優先級',
+                        data: [5, 5, 5, 5, 5],
+                        backgroundColor: 'rgba(165, 42, 42, 0.2)',
+                        borderColor: '#a52a2a',
+                        pointBackgroundColor: '#a52a2a'
+                    }]
+                },
+                options: { 
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { r: { min: 0, max: 10 } } 
+                }
+            });
+        };
+
+        window.updateRadar = function() {
+            const inputs = document.querySelectorAll('.radar-slider');
+            inputs.forEach(input => {
+                const idx = input.getAttribute('data-idx');
+                document.getElementById(`lbl-${idx}`).textContent = input.value;
+            });
+            radar.data.datasets[0].data = Array.from(inputs).map(i => i.value);
+            radar.update();
+        };
+
+        // ================= 學生預覽與返回修改 =================
+        window.previewStudentAnswers = function() {
+            const sClass = document.getElementById('s-class').value.trim();
+            const sNo = document.getElementById('s-no').value.trim();
+            const sName = document.getElementById('s-name').value.trim();
+            const reflection = document.getElementById('s-reflection').value.trim();
+
+            if (!sClass || !sNo || !sName) {
+                showCustomAlert("【基本資料未完成】\n請先完整填寫您的班級、座號與姓名！", "error");
+                return;
+            }
+
+            const level1Count = document.getElementById('level-1').children.length;
+            const level2Count = document.getElementById('level-2').children.length;
+            const level3Count = document.getElementById('level-3').children.length;
+            if (level1Count + level2Count + level3Count < 6) {
+                showCustomAlert("【任務一未完成】\n請將所有的工作項目全數拖曳到三個分類框中！", "error");
+                return;
+            }
+
+            if (!selectedAnswers.q1 || !selectedAnswers.q2 || !selectedAnswers.q3 || !selectedAnswers.q4) {
+                showCustomAlert("【任務三未完成】\n請完成 4 題選擇題挑戰！", "error");
+                return;
+            }
+
+            if (!reflection || reflection.length < 10) {
+                showCustomAlert("【任務四未完成】\n請在反思心得中填寫至少 10 個字的心得分享！", "error");
+                return;
+            }
+
+            const getItemsFromZone = (zoneId) => {
+                const zone = document.getElementById(zoneId);
+                return Array.from(zone.children).map(child => child.textContent.trim());
+            };
+
+            const radarData = Array.from(document.querySelectorAll('.radar-slider')).map(i => parseInt(i.value));
+
+            const previewData = {
+                sClass, sNo, sName, reflection,
+                level1Items: getItemsFromZone('level-1'),
+                level2Items: getItemsFromZone('level-2'),
+                level3Items: getItemsFromZone('level-3'),
+                radarData: radarData,
+                selectedAnswers: selectedAnswers
+            };
+
+            const container = document.getElementById('student-preview-content');
+            container.innerHTML = generateSheetLayoutHTML(previewData, "preview-radar-canvas");
+
+            switchView('student-preview');
+
+            // 渲染預覽雷達圖
+            setTimeout(() => {
+                const previewCtx = document.getElementById('preview-radar-canvas').getContext('2d');
+                if (previewRadarChartInstance) previewRadarChartInstance.destroy();
+                previewRadarChartInstance = new Chart(previewCtx, {
+                    type: 'radar',
+                    data: {
+                        labels: ['原料區位', '勞力區位', '市場區位', '動力區位', '交通區位'],
+                        datasets: [{
+                            data: radarData,
+                            backgroundColor: 'rgba(165, 42, 42, 0.2)',
+                            borderColor: '#a52a2a',
+                            pointBackgroundColor: '#a52a2a',
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: false,
+                        animation: false,
+                        scales: { r: { min: 0, max: 10, ticks: { display: false } } },
+                        plugins: { legend: { display: false } }
+                    }
+                });
+            }, 100);
+        };
+
+        window.backToEdit = function() {
+            switchView('student');
+        };
+
+        // ================= 學生端提交數據 =================
+        window.submitWorksheet = async function() {
+            const sClass = document.getElementById('s-class').value.trim();
+            const sNo = document.getElementById('s-no').value.trim();
+            const sName = document.getElementById('s-name').value.trim();
+            const reflection = document.getElementById('s-reflection').value.trim();
+
+            const getItemsFromZone = (zoneId) => {
+                const zone = document.getElementById(zoneId);
+                return Array.from(zone.children).map(child => child.textContent.trim());
+            };
+
+            const radarData = Array.from(document.querySelectorAll('.radar-slider')).map(i => parseInt(i.value));
+
+            const data = {
+                sClass,
+                sNo,
+                sName,
+                level1Items: getItemsFromZone('level-1'),
+                level2Items: getItemsFromZone('level-2'),
+                level3Items: getItemsFromZone('level-3'),
+                radarData: radarData,
+                selectedAnswers: selectedAnswers,
+                reflection: reflection,
+                timestamp: window.serverTimestamp ? window.serverTimestamp() : new Date()
+            };
+
+            const btn = document.querySelector('button[onclick="submitWorksheet()"]');
+            btn.disabled = true;
+            btn.innerHTML = "正在通報祖靈 (上傳中)...";
+
+            try {
+                if (!window.db) {
+                    throw new Error("找不到 Firebase 資料庫設定。請先確認設定了您的 API 金鑰！");
+                }
+                
+                if (!window.currentUser && window.auth) {
+                    const { signInAnonymously } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
+                    await signInAnonymously(window.auth);
+                }
+
+                await window.addDoc(window.collection(window.db, 'artifacts', window.appId, 'public', 'data', 'submissions'), data);
+                
+                showCustomAlert("🎉 提交成功！\n你的努力已經被記錄下來，祖靈守護你的泰雅文化學習之路。", "success");
+                
+                setTimeout(() => {
+                    location.reload();
+                }, 3000);
+            } catch (error) {
+                console.error("Submit Error:", error);
+                showCustomAlert("提交失敗！\n原因：" + error.message, "error");
+                btn.disabled = false;
+                btn.innerHTML = "✔ 確認傳送給老師";
+            }
+        };
+
+        // ================= 教師端密碼與登入驗證 (支援 Enter) =================
+        const pwdInput = document.getElementById('teacher-pwd');
+
+        window.openTeacherLogin = function() {
+            document.getElementById('teacher-login-modal').classList.remove('hidden');
+            pwdInput.value = '';
+            document.getElementById('login-error').classList.add('hidden');
+            pwdInput.focus();
+        };
+
+        window.closeTeacherLogin = function() {
+            document.getElementById('teacher-login-modal').classList.add('hidden');
+        };
+
+        window.submitTeacherLogin = function() {
+            const pwd = pwdInput.value;
+            if (pwd === "660828") {
+                closeTeacherLogin();
+                switchView('teacher');
+                window.loadSubmissions();
+            } else {
+                document.getElementById('login-error').classList.remove('hidden');
+                pwdInput.focus();
+            }
+        };
+
+        pwdInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                submitTeacherLogin();
+            }
+        });
+
+        // ================= 教師端數據加載 =================
+        window.loadSubmissions = function() {
+            if (!window.db) {
+                document.getElementById('submissions-table-body').innerHTML = `
+                    <tr><td colspan="5" class="p-8 text-center text-amber-800 font-bold">⚠️ 未偵測到 Firebase 雲端資料庫。請先確認設定了您的 API 金鑰！</td></tr>
+                `;
+                return;
+            }
+
+            const q = window.query(window.collection(window.db, 'artifacts', window.appId, 'public', 'data', 'submissions'));
+            window.onSnapshot(q, (snapshot) => {
+                const tbody = document.getElementById('submissions-table-body');
+                tbody.innerHTML = "";
+                window.globalSubmissions = {};
+                
+                if (snapshot.empty) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-stone-400">目前尚無任何學生提交作答資料。</td></tr>`;
+                    return;
+                }
+
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    data.id = doc.id;
+                    window.globalSubmissions[doc.id] = data;
+
+                    const timeStr = data.timestamp && typeof data.timestamp.toDate === 'function' 
+                        ? data.timestamp.toDate().toLocaleString() 
+                        : '處理中';
+
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-stone-50 transition-colors border-b border-stone-100";
+                    tr.innerHTML = `
+                        <td class="p-4 font-bold text-stone-800">${escapeHtml(data.sClass || '-')}</td>
+                        <td class="p-4 text-stone-600">${escapeHtml(data.sNo || '-')}</td>
+                        <td class="p-4 font-semibold text-stone-800">${escapeHtml(data.sName || '未填名')}</td>
+                        <td class="p-4 text-sm text-stone-400">${timeStr}</td>
+                        <td class="p-4 text-center">
+                            <button onclick="viewIndividualWorksheet('${data.id}')" class="bg-stone-800 hover:bg-amber-600 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg transition-colors shadow-sm">
+                                檢視學習單
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }, (error) => {
+                console.error("載入失敗:", error);
+            });
+        };
+
+        // ================= 教師單獨檢視 A4 =================
+        window.viewIndividualWorksheet = function(id) {
+            const data = window.globalSubmissions[id];
+            if (!data) return;
+
+            const previewContainer = document.getElementById('individual-sheet-preview-container');
+            previewContainer.innerHTML = generateSheetLayoutHTML(data, "individual-radar-canvas");
+
+            document.getElementById('print-single-btn').onclick = function() {
+                printSingleSubmission(data);
+            };
+
+            switchView('teacher-individual');
+
+            setTimeout(() => {
+                const indCtx = document.getElementById('individual-radar-canvas').getContext('2d');
+                new Chart(indCtx, {
+                    type: 'radar',
+                    data: {
+                        labels: ['原料區位', '勞力區位', '市場區位', '動力區位', '交通區位'],
+                        datasets: [{
+                            data: data.radarData || [5, 5, 5, 5, 5],
+                            backgroundColor: 'rgba(165, 42, 42, 0.2)',
+                            borderColor: '#a52a2a',
+                            pointBackgroundColor: '#a52a2a',
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: false,
+                        animation: false,
+                        scales: { r: { min: 0, max: 10, ticks: { display: false } } },
+                        plugins: { legend: { display: false } }
+                    }
+                });
+            }, 100);
+        };
+
+        window.closeIndividualView = function() {
+            switchView('teacher');
+        };
+
+        // ================= A4 學習單格式結構生成器 =================
+        function generateSheetLayoutHTML(data, canvasId) {
+            return `
+                <div class="space-y-8 text-stone-800">
+                    <!-- 頁面標題與基本資料 -->
+                    <div class="border-b pb-4 text-center">
+                        <h2 class="text-3xl font-bold atayal-red">社會制度與部落歷史：產業級別 學習單</h2>
+                        <p class="text-stone-500 text-sm mt-1">五年級歷史與部落經濟主題單 ｜ m'tayal 素養教育</p>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-4 border-2 border-atayal-red rounded-xl p-4 bg-stone-50 font-bold text-center">
+                        <div>班級：${escapeHtml(data.sClass)}</div>
+                        <div>座號：${escapeHtml(data.sNo)} 號</div>
+                        <div>姓名：${escapeHtml(data.sName)}</div>
+                    </div>
+
+                    <!-- 任務一 -->
+                    <div class="border border-stone-200 rounded-xl p-5 space-y-3">
+                        <h4 class="text-lg font-bold atayal-red border-b pb-1">任務一：將部落的工作分類到正確的產業級別</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm mt-2">
+                            <div class="p-3 bg-emerald-50 rounded-lg border border-emerald-100">
+                                <p class="font-bold text-emerald-800 mb-1">一級產業分類：</p>
+                                <ul class="list-disc pl-4 text-xs space-y-1">${data.level1Items?.map(item => `<li>${escapeHtml(item)}</li>`).join('') || '（無資料）'}</ul>
+                            </div>
+                            <div class="p-3 bg-amber-50 rounded-lg border border-amber-100">
+                                <p class="font-bold text-amber-800 mb-1">二級產業分類：</p>
+                                <ul class="list-disc pl-4 text-xs space-y-1">${data.level2Items?.map(item => `<li>${escapeHtml(item)}</li>`).join('') || '（無資料）'}</ul>
+                            </div>
+                            <div class="p-3 bg-blue-50 rounded-lg border border-blue-100">
+                                <p class="font-bold text-blue-800 mb-1">三級產業分類：</p>
+                                <ul class="list-disc pl-4 text-xs space-y-1">${data.level3Items?.map(item => `<li>${escapeHtml(item)}</li>`).join('') || '（無資料）'}</ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 任務二 -->
+                    <div class="border border-stone-200 rounded-xl p-5 space-y-4">
+                        <h4 class="text-lg font-bold atayal-red border-b pb-1">任務二：尖石鄉工廠選址模擬器</h4>
+                        <div class="flex flex-col md:flex-row gap-6 items-center">
+                            <div class="flex-1 space-y-2 text-sm">
+                                <p class="font-bold text-stone-700">學生在選址上的各維度考量權重 (1-10)：</p>
+                                <ul class="space-y-1 pl-4 text-stone-600 font-medium">
+                                    <li>原料區位：<span class="atayal-red font-bold">${data.radarData?.[0] || 5}</span></li>
+                                    <li>勞力區位：<span class="atayal-red font-bold">${data.radarData?.[1] || 5}</span></li>
+                                    <li>市場區位：<span class="atayal-red font-bold">${data.radarData?.[2] || 5}</span></li>
+                                    <li>動力區位：<span class="atayal-red font-bold">${data.radarData?.[3] || 5}</span></li>
+                                    <li>交通區位：<span class="atayal-red font-bold">${data.radarData?.[4] || 5}</span></li>
+                                </ul>
+                            </div>
+                            <div class="w-[240px] h-[200px] flex justify-center items-center">
+                                <canvas id="${canvasId}" width="240" height="200" style="width:240px; height:200px;"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 任務三 -->
+                    <div class="border border-stone-200 rounded-xl p-5 space-y-4">
+                        <h4 class="text-lg font-bold atayal-red border-b pb-1">任務三：泰雅產業與歷史知識挑戰</h4>
+                        <div class="space-y-2 text-xs">
+                            <p class="font-bold text-stone-800">1. 種植高麗菜與水蜜桃、狩獵，在產業別中主要屬於哪一級產業？</p>
+                            <p class="pl-4 py-1.5 bg-stone-50 rounded font-semibold">
+                                學生作答：${escapeHtml(data.selectedAnswers?.q1?.option || '無')} ➜ 
+                                <span class="${data.selectedAnswers?.q1?.isCorrect ? 'text-emerald-600' : 'text-red-500'} font-bold">
+                                    ${data.selectedAnswers?.q1?.isCorrect ? '答對了 (A)' : '答錯了 (標準答案: A)'}
+                                </span>
+                            </p>
+                            
+                            <p class="font-bold text-stone-800">2. 「產學合作」將採收的「桂竹筍」製成密封罐頭外銷，這項活動結合了哪些產業？</p>
+                            <p class="pl-4 py-1.5 bg-stone-50 rounded font-semibold">
+                                學生作答：${escapeHtml(data.selectedAnswers?.q2?.option || '無')} ➜ 
+                                <span class="${data.selectedAnswers?.q2?.isCorrect ? 'text-emerald-600' : 'text-red-500'} font-bold">
+                                    ${data.selectedAnswers?.q2?.isCorrect ? '答對了 (B)' : '答錯了 (標準答案: B)'}
+                                </span>
+                            </p>
+
+                            <p class="font-bold text-stone-800">3. 不論從事哪一級產業，在待人處事上最應堅持哪項泰雅族 m'tayal 素養？</p>
+                            <p class="pl-4 py-1.5 bg-stone-50 rounded font-semibold">
+                                學生作答：${escapeHtml(data.selectedAnswers?.q3?.option || '無')} ➜ 
+                                <span class="${data.selectedAnswers?.q3?.isCorrect ? 'text-emerald-600' : 'text-red-500'} font-bold">
+                                    ${data.selectedAnswers?.q3?.isCorrect ? '答對了 (C)' : '答錯了 (標準答案: C)'}
+                                </span>
+                            </p>
+
+                            <p class="font-bold text-stone-800">4. 部落的「竹藝編織」與「織織工坊」多半僱用當地的婦女與青年，這符合哪種區位？</p>
+                            <p class="pl-4 py-1.5 bg-stone-50 rounded font-semibold">
+                                學生作答：${escapeHtml(data.selectedAnswers?.q4?.option || '無')} ➜ 
+                                <span class="${data.selectedAnswers?.q4?.isCorrect ? 'text-emerald-600' : 'text-red-500'} font-bold">
+                                    ${data.selectedAnswers?.q4?.isCorrect ? '答對了 (C)' : '答錯了 (標準答案: C)'}
+                                </span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- 任務四 -->
+                    <div class="border border-stone-200 rounded-xl p-5 space-y-2">
+                        <h4 class="text-lg font-bold atayal-red border-b pb-1">任務四：反思與內在心靈 (m’tayal)</h4>
+                        <div class="p-4 bg-stone-50 border border-stone-200 rounded-lg text-stone-700 italic min-h-[120px] whitespace-pre-wrap text-sm">${escapeHtml(data.reflection)}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ================= 終極 A4 精準雙頁列印引擎 =================
+        function printSingleSubmission(sub) {
+            const container = document.getElementById('bulk-print-container');
+            container.innerHTML = generateA4PrintHTML(sub, 0);
+            renderPrintRadar(`print-radar-0`, sub.radarData || [5, 5, 5, 5, 5]);
+            window.print();
+        }
+
+        function printAllSubmissions() {
+            const container = document.getElementById('bulk-print-container');
+            const submissions = Object.values(globalSubmissions);
+            if (submissions.length === 0) {
+                showCustomAlert("目前尚未接收到任何學生的雲端學習單可以列印！", "error");
+                return;
+            }
+
+            let htmlContent = '';
+            submissions.forEach((sub, index) => {
+                htmlContent += generateA4PrintHTML(sub, index);
+            });
+
+            container.innerHTML = htmlContent;
+
+            // 繪製雷達圖
+            submissions.forEach((sub, index) => {
+                renderPrintRadar(`print-radar-${index}`, sub.radarData || [5, 5, 5, 5, 5]);
+            });
+
+            window.print();
+        }
+
+        // 繪製列印專用雷達圖
+        function renderPrintRadar(canvasId, values) {
+            const canvasEl = document.getElementById(canvasId);
+            if (!canvasEl) return;
+            const ctx = canvasEl.getContext('2d');
+            new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['原料區位', '勞力區位', '市場區位', '動力區位', '交通區位'],
+                    datasets: [{
+                        data: values,
+                        backgroundColor: 'rgba(165, 42, 42, 0.15)',
+                        borderColor: '#a52a2a',
+                        pointBackgroundColor: '#a52a2a',
+                        borderWidth: 1.5
+                    }]
+                },
+                options: {
+                    responsive: false,
+                    animation: false,
+                    scales: {
+                        r: {
+                            min: 0,
+                            max: 10,
+                            ticks: { display: false }
+                        }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        // 精準區分 A4 紙張 頁1 與 頁2 樣版
+        function generateA4PrintHTML(data, idx) {
+            return `
+                <!-- Page 1 -->
+                <div class="print-page-1 border-b border-dashed border-stone-300">
+                    <div class="text-center mb-4">
+                        <h1 class="text-xl font-bold atayal-red">社會制度與部落歷史：產業級別 互動學習單</h1>
+                        <p class="text-stone-500 text-xs">五年級傳統社會與經濟發展主題單 ｜ m'tayal 素養</p>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 border border-stone-800 rounded-lg p-3 mb-4 text-xs font-bold text-center bg-stone-50">
+                        <div>班級：${escapeHtml(data.sClass)}</div>
+                        <div>座號：${escapeHtml(data.sNo)} 號</div>
+                        <div>姓名：${escapeHtml(data.sName)}</div>
+                    </div>
+
+                    <div class="border border-stone-300 rounded-lg p-4 mb-4">
+                        <h4 class="text-xs font-bold atayal-red border-b pb-1 mb-2">任務一：將部落的工作分類到正確的產業級別</h4>
+                        <div class="grid grid-cols-3 gap-2 text-[10px]">
+                            <div class="p-2 bg-emerald-50 rounded border">
+                                <span class="font-bold text-emerald-800">一級產業：</span>
+                                <ul class="list-disc pl-3 mt-1">${data.level1Items?.map(i => `<li>${escapeHtml(i)}</li>`).join('') || '<li>無</li>'}</ul>
+                            </div>
+                            <div class="p-2 bg-amber-50 rounded border">
+                                <span class="font-bold text-amber-800">二級產業：</span>
+                                <ul class="list-disc pl-3 mt-1">${data.level2Items?.map(i => `<li>${escapeHtml(i)}</li>`).join('') || '<li>無</li>'}</ul>
+                            </div>
+                            <div class="p-2 bg-blue-50 rounded border">
+                                <span class="font-bold text-blue-800">三級產業：</span>
+                                <ul class="list-disc pl-3 mt-1">${data.level3Items?.map(i => `<li>${escapeHtml(i)}</li>`).join('') || '<li>無</li>'}</ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border border-stone-300 rounded-lg p-4">
+                        <h4 class="text-xs font-bold atayal-red border-b pb-1 mb-2">任務二：尖石鄉工廠選址模擬器</h4>
+                        <div class="flex flex-row gap-4 items-center">
+                            <div class="flex-1 space-y-1 text-xs">
+                                <p class="font-bold text-stone-700">選址因素權重得分 (1-10)：</p>
+                                <ul class="pl-3 text-stone-600">
+                                    <li>原料區位：<span class="font-bold atayal-red">${data.radarData?.[0] || 5}</span></li>
+                                    <li>勞力區位：<span class="font-bold atayal-red">${data.radarData?.[1] || 5}</span></li>
+                                    <li>市場區位：<span class="font-bold atayal-red">${data.radarData?.[2] || 5}</span></li>
+                                    <li>動力區位：<span class="font-bold atayal-red">${data.radarData?.[3] || 5}</span></li>
+                                    <li>交通區位：<span class="font-bold atayal-red">${data.radarData?.[4] || 5}</span></li>
+                                </ul>
+                            </div>
+                            <div class="w-[200px] h-[160px] flex justify-center items-center">
+                                <canvas id="print-radar-${idx}" width="200" height="160" style="width:200px; height:160px;"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Page 2 -->
+                <div class="print-page-2">
+                    <div class="border border-stone-300 rounded-lg p-4 mb-4">
+                        <h4 class="text-xs font-bold atayal-red border-b pb-1 mb-2">任務三：泰雅產業與歷史知識挑戰</h4>
+                        <div class="space-y-2 text-[10px]">
+                            <p class="font-bold">1. 種植小米、水蜜桃，屬於哪一級產業？</p>
+                            <p class="pl-2 py-0.5 bg-stone-50 rounded font-semibold text-stone-700">
+                                答：${escapeHtml(data.selectedAnswers?.q1?.option || '-')} ➜ ${data.selectedAnswers?.q1?.isCorrect ? '✓ 答對' : '✗ 答錯'}
+                            </p>
+                            
+                            <p class="font-bold">2. 「產學合作」研發桂竹筍罐頭，結合了哪些產業？</p>
+                            <p class="pl-2 py-0.5 bg-stone-50 rounded font-semibold text-stone-700">
+                                答：${escapeHtml(data.selectedAnswers?.q2?.option || '-')} ➜ ${data.selectedAnswers?.q2?.isCorrect ? '✓ 答對' : '✗ 答錯'}
+                            </p>
+
+                            <p class="font-bold">3. 產業活動中，最應堅持哪項泰雅族 m'tayal 素養？</p>
+                            <p class="pl-2 py-0.5 bg-stone-50 rounded font-semibold text-stone-700">
+                                答：${escapeHtml(data.selectedAnswers?.q3?.option || '-')} ➜ ${data.selectedAnswers?.q3?.isCorrect ? '✓ 答對' : '✗ 答錯'}
+                            </p>
+
+                            <p class="font-bold">4. 「竹藝編織」僱用當地婦女，屬於哪種區位？</p>
+                            <p class="pl-2 py-0.5 bg-stone-50 rounded font-semibold text-stone-700">
+                                答：${escapeHtml(data.selectedAnswers?.q4?.option || '-')} ➜ ${data.selectedAnswers?.q4?.isCorrect ? '✓ 答對' : '✗ 答錯'}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="border border-stone-300 rounded-lg p-4">
+                        <h4 class="text-xs font-bold atayal-red border-b pb-1 mb-2">任務四：反思與內在心靈 (m’tayal)</h4>
+                        <div class="p-3 border rounded text-xs text-stone-700 italic min-h-[120px] whitespace-pre-wrap bg-stone-50">${escapeHtml(data.reflection)}</div>
+                    </div>
+                    
+                    <div class="text-right text-[10px] text-stone-400 mt-6 flex justify-between">
+                        <span>認證安全序號：${data.id || 'N/A'}</span>
+                        <span>新竹縣尖石鄉課堂歷史教學存檔 ‧ 泰雅精神永續</span>
+                    </div>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
